@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
@@ -792,13 +793,14 @@ private fun GuideContent(vm: AppViewModel, st: ListState<Channel>) {
             CenterMessage(stringResource(R.string.guide_no_channels))
         } else {
             LazyColumn(
-                Modifier.noFocus().fillMaxSize(), state = listState,
+                Modifier.noFocus().fillMaxWidth().weight(1f), state = listState,
                 verticalArrangement = Arrangement.spacedBy(3.dp), contentPadding = PaddingValues(vertical = 4.dp),
             ) {
                 itemsIndexed(shown, key = { _, c -> c.id }) { i, ch ->
                     GuideRow(vm, ch, shown, i, start, reminded, nameW, rowId, rowTick, onFocus = { rowId = ch.id }) { fr -> picked = ch.id to fr }
                 }
             }
+            GuideInfo(vm, shown.firstOrNull { it.id == rowId }, start)
         }
     }
     }
@@ -813,6 +815,35 @@ private fun GuideContent(vm: AppViewModel, st: ListState<Channel>) {
     }
 }
 
+/** Sotto la griglia: titolo, orario e descrizione del programma sul canale selezionato (quello in onda, o il primo dell'intervallo). */
+@Composable
+private fun GuideInfo(vm: AppViewModel, ch: Channel?, start: Long) {
+    @Suppress("UNUSED_VARIABLE") val ver = vm.epgVersion
+    val pr = remember(vm.epgVersion, ch?.epgId, start) {
+        if (ch == null) null else {
+            val t = maxOf(start, System.currentTimeMillis())
+            vm.epg.between(ch.epgId, t, t + 1).firstOrNull() ?: vm.epg.between(ch.epgId, start, start + GUIDE_WINDOW).firstOrNull()
+        }
+    }
+    Column(
+        Modifier.fillMaxWidth().height(if (isCompact()) 56.dp else 70.dp).clip(RoundedCornerShape(10.dp)).background(Surface).padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        if (pr == null) {
+            Text(stringResource(R.string.guide_pick_hint), color = TextDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        } else {
+            Text(
+                "${fmtTime(pr.start)}-${fmtTime(pr.stop)}  ${pr.title}",
+                color = TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                pr.desc.ifBlank { stringResource(R.string.guide_no_desc) },
+                color = TextDim, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
 /** Programmi in arrivo di un canale: OK su uno futuro attiva/toglie il promemoria, su quello in corso lo guarda. */
 @Composable
 private fun ReminderPicker(vm: AppViewModel, list: List<Channel>, index: Int, reminded: Set<String>, onToggle: () -> Unit, onClose: () -> Unit) {
@@ -824,13 +855,15 @@ private fun ReminderPicker(vm: AppViewModel, list: List<Channel>, index: Int, re
     androidx.activity.compose.BackHandler { onClose() }
     val now = System.currentTimeMillis()
     val dayFmt = remember { SimpleDateFormat("EEE d", Locale.getDefault()) }
+    var sel by remember(progs) { mutableStateOf(progs.firstOrNull()) }
     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xCC000000)), contentAlignment = Alignment.Center) {
-        Column(
+        Row(
             // il focus resta nel riquadro finché non si chiude
-            Modifier.width(620.dp).fillMaxHeight(0.95f).focusProperties { exit = { FocusRequester.Cancel } }.focusGroup()
+            Modifier.fillMaxWidth(0.94f).widthIn(max = 1000.dp).fillMaxHeight(0.95f).focusProperties { exit = { FocusRequester.Cancel } }.focusGroup()
                 .clip(RoundedCornerShape(16.dp)).background(Surface).padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+        Column(Modifier.weight(1.5f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("${ch.num}  ${ch.name}", color = TextMain, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(stringResource(R.string.rem_hint), color = TextDim, fontSize = 12.sp)
             Button(stringResource(R.string.rem_watch_now), { onClose(); vm.playLive(list, index) }, small = true, fr = fr)
@@ -854,6 +887,7 @@ private fun ReminderPicker(vm: AppViewModel, list: List<Channel>, index: Int, re
                         modifier = Modifier.fillMaxWidth(),
                         selected = on,
                         focusScale = 1.01f,
+                        onFocus = { sel = pr },
                     ) { f ->
                         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(
@@ -867,6 +901,18 @@ private fun ReminderPicker(vm: AppViewModel, list: List<Channel>, index: Int, re
                 }
             }
         }
+        // descrizione completa del programma selezionato; ▶ entra nel testo, ▲ ▼ lo scorrono, ◀ torna all'elenco
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val pr = sel
+            if (pr != null) {
+                Text(pr.title, color = TextMain, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text("${dayFmt.format(Date(pr.start))}  ${fmtTime(pr.start)}-${fmtTime(pr.stop)}", color = Accent, fontSize = 13.sp)
+                DpadScroll(Modifier.weight(1f).fillMaxWidth()) {
+                    Text(pr.desc.ifBlank { stringResource(R.string.guide_no_desc) }, color = TextMain, fontSize = 14.sp)
+                }
+            }
+        }
+    }
     }
 }
 

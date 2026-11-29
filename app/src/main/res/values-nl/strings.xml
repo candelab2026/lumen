@@ -220,4 +220,10 @@
     <string name="btn_resume_ep" formatted="true">▶ %1$s hervatten vanaf %2$s</string>
     <string name="btn_next_ep" formatted="true">▶ Volgende: %1$s</string>
     <string name="next_episode">Volgende aflevering</string>
+    <string name="new_title">Nieuw in de lijsten</string>
+    <string name="new_movies">Nieuwe films (%1$d)</string>
+    <string name="new_series">Nieuwe series (%1$d)</string>
+    <string name="new_more">…en nog %1$d</string>
+    <string name="guide_no_desc">Geen beschrijving beschikbaar</string>
+    <string name="guide_pick_hint">Kies een zender om het programma te lezen</string>
 </resources>

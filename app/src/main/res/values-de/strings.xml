@@ -220,4 +220,10 @@
     <string name="btn_resume_ep" formatted="true">▶ %1$s fortsetzen ab %2$s</string>
     <string name="btn_next_ep" formatted="true">▶ Weiter: %1$s</string>
     <string name="next_episode">Nächste Folge</string>
+    <string name="new_title">Neu in den Listen</string>
+    <string name="new_movies">Neue Filme (%1$d)</string>
+    <string name="new_series">Neue Serien (%1$d)</string>
+    <string name="new_more">…und %1$d weitere</string>
+    <string name="guide_no_desc">Keine Beschreibung verfügbar</string>
+    <string name="guide_pick_hint">Sender wählen, um die Sendung zu lesen</string>
 </resources>

@@ -221,4 +221,10 @@
     <string name="btn_resume_ep" formatted="true">▶ Resume %1$s at %2$s</string>
     <string name="btn_next_ep" formatted="true">▶ Next: %1$s</string>
     <string name="next_episode">Next episode</string>
+    <string name="new_title">New in your lists</string>
+    <string name="new_movies">New movies (%1$d)</string>
+    <string name="new_series">New series (%1$d)</string>
+    <string name="new_more">…and %1$d more</string>
+    <string name="guide_no_desc">No description available</string>
+    <string name="guide_pick_hint">Select a channel to read about the programme</string>
 </resources>

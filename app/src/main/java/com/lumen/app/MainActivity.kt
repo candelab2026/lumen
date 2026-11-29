@@ -42,6 +42,12 @@ import androidx.compose.ui.res.stringResource
 import com.lumen.app.data.AccountInfo
 import com.lumen.app.ui.Button
 import com.lumen.app.ui.Gold
+import com.lumen.app.ui.Accent
+import com.lumen.app.ui.TextDim
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import com.lumen.app.ui.Surface
 import com.lumen.app.ui.TextMain
 import com.lumen.app.ui.DetailScreens
@@ -151,6 +157,8 @@ private fun AppRoot(vm: AppViewModel) {
         }
         val notice = vm.renewalNotice
         if (notice != null && introDone && top !is Screen.Splash) RenewalDialog(notice) { vm.dismissRenewal() }
+        val fresh = vm.newTitles
+        if (fresh != null && notice == null && introDone && top is Screen.Home) NewTitlesDialog(fresh.first, fresh.second) { vm.dismissNewTitles() }
 
         val upd = vm.update
         androidx.compose.animation.AnimatedVisibility(
@@ -205,6 +213,32 @@ private fun RenewalDialog(text: String, onClose: () -> Unit) {
         ) {
             Text(stringResource(R.string.renewal_title), color = Gold, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text(text, color = TextMain, fontSize = 17.sp, textAlign = TextAlign.Center)
+            Button("OK", onClick = onClose, strong = true, fr = fr, modifier = Modifier.width(200.dp))
+        }
+    }
+}
+
+@Composable
+private fun NewTitlesDialog(movies: List<String>, shows: List<String>, onClose: () -> Unit) {
+    val fr = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { fr.requestFocus() } }
+    BackHandler { onClose() }
+    val max = 40
+    Box(Modifier.fillMaxSize().background(Color(0xCC000000)), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.width(620.dp).fillMaxHeight(0.9f).clip(RoundedCornerShape(16.dp)).background(Surface).padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(stringResource(R.string.new_title), color = Gold, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                for ((label, list) in listOf(R.string.new_movies to movies, R.string.new_series to shows)) {
+                    if (list.isEmpty()) continue
+                    Text(stringResource(label, list.size), color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+                    list.take(max).forEach { Text("• $it", color = TextMain, fontSize = 15.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+                    if (list.size > max) Text(stringResource(R.string.new_more, list.size - max), color = TextDim, fontSize = 14.sp)
+                }
+            }
             Button("OK", onClick = onClose, strong = true, fr = fr, modifier = Modifier.width(200.dp))
         }
     }

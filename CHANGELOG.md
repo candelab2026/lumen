@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.3.2
+
+- New titles: when the movie or series lists are updated, a window shows the movies and series added since the last update (nothing is shown the first time, or after changing account).
+- TV guide: a panel under the grid shows time, title and description of the programme on the selected channel. In the reminders window (hold OK or Menu on a channel) the full description of the focused programme is shown on the right; ▶ enters the text, ▲ ▼ scroll it, ◀ goes back to the list.
+
 ## 2.3.1
 
 - Viewing history for movies and series: position, duration, date of the last viewing and whether the title was watched to the end are kept (they used to be dropped when an episode ended).

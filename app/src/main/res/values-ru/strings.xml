@@ -220,4 +220,10 @@
     <string name="btn_resume_ep" formatted="true">▶ Продолжить %1$s с %2$s</string>
     <string name="btn_next_ep" formatted="true">▶ Далее: %1$s</string>
     <string name="next_episode">Следующая серия</string>
+    <string name="new_title">Новое в списках</string>
+    <string name="new_movies">Новые фильмы (%1$d)</string>
+    <string name="new_series">Новые сериалы (%1$d)</string>
+    <string name="new_more">…и ещё %1$d</string>
+    <string name="guide_no_desc">Описание недоступно</string>
+    <string name="guide_pick_hint">Выберите канал, чтобы прочитать о передаче</string>
 </resources>

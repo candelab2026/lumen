@@ -220,4 +220,10 @@
     <string name="btn_resume_ep" formatted="true">▶ %1$s devam et: %2$s</string>
     <string name="btn_next_ep" formatted="true">▶ Sıradaki: %1$s</string>
     <string name="next_episode">Sonraki bölüm</string>
+    <string name="new_title">Listelerde yenilikler</string>
+    <string name="new_movies">Yeni filmler (%1$d)</string>
+    <string name="new_series">Yeni diziler (%1$d)</string>
+    <string name="new_more">…ve %1$d tane daha</string>
+    <string name="guide_no_desc">Açıklama yok</string>
+    <string name="guide_pick_hint">Programı okumak için bir kanal seçin</string>
 </resources>

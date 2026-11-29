@@ -63,6 +63,24 @@ class Repository(ctx: Context) {
         return if (f.exists()) System.currentTimeMillis() - f.lastModified() else Long.MAX_VALUE
     }
 
+    /**
+     * Confronta gli id di film/serie con quelli visti all'ultimo aggiornamento (file nella cache) e restituisce
+     * i nomi dei titoli nuovi. La prima volta, o con lista vuota, non segnala nulla e fissa solo il riferimento.
+     */
+    suspend fun noteNew(kind: String, items: List<Pair<Int, String>>): List<String> = withContext(Dispatchers.IO) {
+        if (items.isEmpty()) return@withContext emptyList()
+        val f = File(dir, "known_$kind.txt")
+        val res = if (f.exists()) {
+            val old = HashSet<Int>()
+            f.readText().split(',').forEach { t -> t.toIntOrNull()?.let { old.add(it) } }
+            items.filter { it.first !in old }.map { it.second }
+        } else emptyList()
+        val tmp = File(dir, "known_$kind.tmp")
+        tmp.writeText(items.joinToString(",") { it.first.toString() })
+        tmp.renameTo(f)
+        res
+    }
+
     fun clearCache() {
         dir.listFiles()?.forEach { it.delete() }
     }

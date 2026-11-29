@@ -204,6 +204,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var renewalNotice by mutableStateOf<String?>(null)
         private set
 
+    /** Titoli comparsi nell'ultimo aggiornamento delle liste (film, serie); null se non c'è nulla da mostrare. */
+    var newTitles by mutableStateOf<Pair<List<String>, List<String>>?>(null)
+        private set
+
+    fun dismissNewTitles() {
+        newTitles = null
+    }
+
+    private fun addNew(movies: List<String>, shows: List<String>) {
+        if (movies.isEmpty() && shows.isEmpty()) return
+        val cur = newTitles
+        newTitles = ((cur?.first.orEmpty() + movies).distinct()) to ((cur?.second.orEmpty() + shows).distinct())
+    }
+
     fun dismissRenewal() {
         renewalNotice = null
     }
@@ -399,6 +413,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val items = repo.movies(f)
                 markIfFetched("vod", "vod.json")
                 vod = ListState(Status.Ready, cats, items, items.groupBy { it.catId })
+                addNew(repo.noteNew("vod", items.map { it.id to it.name }), emptyList())
             } catch (e: Exception) {
                 vod = ListState(Status.Error, error = errorText(e))
             }
@@ -414,6 +429,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val items = repo.seriesList(f)
                 markIfFetched("series", "series.json")
                 series = ListState(Status.Ready, cats, items, items.groupBy { it.catId })
+                addNew(emptyList(), repo.noteNew("series", items.map { it.id to it.name }))
             } catch (e: Exception) {
                 series = ListState(Status.Error, error = errorText(e))
             }
