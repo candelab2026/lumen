@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.3
+
+- New titles window: each new movie or series now shows its poster, rating and plot (movie plots load as you scroll). ▲ ▼ scroll the list.
+
 ## 2.3.2
 
 - New titles: when the movie or series lists are updated, a window shows the movies and series added since the last update (nothing is shown the first time, or after changing account).

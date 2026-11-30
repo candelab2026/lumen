@@ -55,6 +55,16 @@ import com.lumen.app.ui.HomeScreen
 import com.lumen.app.ui.LivePlayerScreen
 import com.lumen.app.ui.LoginScreen
 import com.lumen.app.ui.Bg
+import com.lumen.app.ui.noFocus
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.animateScrollBy
 import com.lumen.app.ui.IntroScreen
 import com.lumen.app.ui.TvTheme
 import com.lumen.app.ui.VodPlayerScreen
@@ -158,7 +168,7 @@ private fun AppRoot(vm: AppViewModel) {
         val notice = vm.renewalNotice
         if (notice != null && introDone && top !is Screen.Splash) RenewalDialog(notice) { vm.dismissRenewal() }
         val fresh = vm.newTitles
-        if (fresh != null && notice == null && introDone && top is Screen.Home) NewTitlesDialog(fresh.first, fresh.second) { vm.dismissNewTitles() }
+        if (fresh != null && notice == null && introDone && top is Screen.Home) NewTitlesDialog(vm, fresh) { vm.dismissNewTitles() }
 
         val upd = vm.update
         androidx.compose.animation.AnimatedVisibility(
@@ -219,24 +229,71 @@ private fun RenewalDialog(text: String, onClose: () -> Unit) {
 }
 
 @Composable
-private fun NewTitlesDialog(movies: List<String>, shows: List<String>, onClose: () -> Unit) {
+private fun NewTitlesDialog(vm: AppViewModel, items: List<com.lumen.app.NewTitle>, onClose: () -> Unit) {
     val fr = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { fr.requestFocus() } }
     BackHandler { onClose() }
-    val max = 40
+    val ctx = LocalContext.current
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val step = with(LocalDensity.current) { 220.dp.toPx() }
+    val plots = remember { androidx.compose.runtime.mutableStateMapOf<Int, String>() }
+    val movies = items.count { !it.series }
+    val shows = items.size - movies
     Box(Modifier.fillMaxSize().background(Color(0xCC000000)), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.width(620.dp).fillMaxHeight(0.9f).clip(RoundedCornerShape(16.dp)).background(Surface).padding(24.dp),
+            Modifier.widthIn(max = 700.dp).fillMaxWidth(0.96f).fillMaxHeight(0.92f).clip(RoundedCornerShape(16.dp)).background(Surface).padding(22.dp)
+                .onPreviewKeyEvent { ev ->
+                    val dir = when (ev.key) { androidx.compose.ui.input.key.Key.DirectionDown -> 1; androidx.compose.ui.input.key.Key.DirectionUp -> -1; else -> 0 }
+                    if (dir != 0) {
+                        if (ev.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) scope.launch { list.animateScrollBy(dir * step) }
+                        true
+                    } else false
+                },
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.new_title), color = Gold, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                for ((label, list) in listOf(R.string.new_movies to movies, R.string.new_series to shows)) {
-                    if (list.isEmpty()) continue
-                    Text(stringResource(label, list.size), color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
-                    list.take(max).forEach { Text("• $it", color = TextMain, fontSize = 15.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
-                    if (list.size > max) Text(stringResource(R.string.new_more, list.size - max), color = TextDim, fontSize = 14.sp)
+            Text(
+                listOfNotNull(
+                    if (movies > 0) stringResource(R.string.new_movies, movies) else null,
+                    if (shows > 0) stringResource(R.string.new_series, shows) else null,
+                ).joinToString("   "),
+                color = Accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+            )
+            // il focus resta sul pulsante OK: ▲ ▼ scorrono l'elenco
+            androidx.compose.foundation.lazy.LazyColumn(
+                Modifier.weight(1f).fillMaxWidth().noFocus(),
+                state = list,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                items(items.size, key = { items[it].series.toString() + items[it].id }) { i ->
+                    val t = items[i]
+                    val plot = t.plot ?: plots[t.id].takeIf { !t.series }
+                    if (!t.series && t.plot == null) LaunchedEffect(t.id) { vm.moviePlot(t.id)?.let { plots[t.id] = it } }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(Modifier.width(64.dp).height(94.dp).clip(RoundedCornerShape(8.dp)).background(Bg), contentAlignment = Alignment.Center) {
+                            if (t.image != null) {
+                                coil.compose.AsyncImage(
+                                    model = coil.request.ImageRequest.Builder(ctx).data(t.image).size(192, 282).build(),
+                                    contentDescription = null,
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            } else {
+                                Text(if (t.series) "📺" else "🎬", fontSize = 26.sp)
+                            }
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                (if (t.series) "📺 " else "🎬 ") + t.name, color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                                maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
+                            val r = t.rating?.toDoubleOrNull()
+                            if (r != null && r > 0) Text("★ " + "%.1f".format(r), color = Gold, fontSize = 13.sp)
+                            if (plot != null) Text(plot, color = TextDim, fontSize = 13.sp, maxLines = 4, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        }
+                    }
                 }
             }
             Button("OK", onClick = onClose, strong = true, fr = fr, modifier = Modifier.width(200.dp))

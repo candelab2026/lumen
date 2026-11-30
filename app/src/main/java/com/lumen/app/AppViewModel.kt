@@ -204,19 +204,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var renewalNotice by mutableStateOf<String?>(null)
         private set
 
-    /** Titoli comparsi nell'ultimo aggiornamento delle liste (film, serie); null se non c'è nulla da mostrare. */
-    var newTitles by mutableStateOf<Pair<List<String>, List<String>>?>(null)
+    /** Film e serie comparsi nell'ultimo aggiornamento delle liste; null se non c'è nulla da mostrare. */
+    var newTitles by mutableStateOf<List<NewTitle>?>(null)
         private set
 
     fun dismissNewTitles() {
         newTitles = null
     }
 
-    private fun addNew(movies: List<String>, shows: List<String>) {
-        if (movies.isEmpty() && shows.isEmpty()) return
-        val cur = newTitles
-        newTitles = ((cur?.first.orEmpty() + movies).distinct()) to ((cur?.second.orEmpty() + shows).distinct())
+    private fun addNew(found: List<NewTitle>) {
+        if (found.isEmpty()) return
+        newTitles = ((newTitles.orEmpty() + found).distinctBy { it.series to it.id })
     }
+
+    /** Trama di un film nuovo (le liste dei film non la contengono): una richiesta per titolo, solo per quelli mostrati. */
+    suspend fun moviePlot(id: Int): String? = try { repo.movieInfo(id).plot } catch (e: Exception) { null }
 
     fun dismissRenewal() {
         renewalNotice = null
@@ -413,7 +415,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val items = repo.movies(f)
                 markIfFetched("vod", "vod.json")
                 vod = ListState(Status.Ready, cats, items, items.groupBy { it.catId })
-                addNew(repo.noteNew("vod", items.map { it.id to it.name }), emptyList())
+                val ids = repo.noteNew("vod", items.map { it.id }).toHashSet()
+                addNew(items.filter { it.id in ids }.map { NewTitle(it.id, it.name, it.poster, null, false, it.rating) })
             } catch (e: Exception) {
                 vod = ListState(Status.Error, error = errorText(e))
             }
@@ -429,7 +432,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val items = repo.seriesList(f)
                 markIfFetched("series", "series.json")
                 series = ListState(Status.Ready, cats, items, items.groupBy { it.catId })
-                addNew(emptyList(), repo.noteNew("series", items.map { it.id to it.name }))
+                val ids = repo.noteNew("series", items.map { it.id }).toHashSet()
+                addNew(items.filter { it.id in ids }.map { NewTitle(it.id, it.name, it.cover, it.plot, true, it.rating) })
             } catch (e: Exception) {
                 series = ListState(Status.Error, error = errorText(e))
             }
@@ -609,3 +613,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         const val PROFILES = 4
     }
 }
+
+/** Titolo nuovo mostrato nella finestra delle novità (locandina, trama se già nota, voto). */
+data class NewTitle(val id: Int, val name: String, val image: String?, val plot: String?, val series: Boolean, val rating: String?)
