@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.4
+
+- Live TV: fewer freezes. Larger buffer (30-60 s, starts after 2.5 s of video), faster detection of a dead connection (10 s) and automatic restart of the channel when the stream stays stuck for 10 s.
+
 ## 2.3.3
 
 - New titles window: each new movie or series now shows its poster, rating and plot (movie plots load as you scroll). ▲ ▼ scroll the list.

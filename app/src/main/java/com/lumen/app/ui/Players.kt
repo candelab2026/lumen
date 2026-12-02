@@ -92,7 +92,7 @@ private fun rememberPlayer(tap: com.lumen.app.RecTap? = null): ExoPlayer {
             .setUserAgent(Config.USER_AGENT)
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(15_000)
-            .setReadTimeoutMs(20_000)
+            .setReadTimeoutMs(10_000)
         // DefaultDataSource legge anche i file locali (registrazioni); col tap i byte letti finiscono anche su file
         val net = androidx.media3.datasource.DefaultDataSource.Factory(ctx, http)
         // gli indirizzi lumen-ts:// sono il file della differita (pausa della diretta)
@@ -102,7 +102,7 @@ private fun rememberPlayer(tap: com.lumen.app.RecTap? = null): ExoPlayer {
         }
         ExoPlayer.Builder(ctx)
             .setMediaSourceFactory(DefaultMediaSourceFactory(factory))
-            .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(15_000, 50_000, 1_500, 3_000).build())
+            .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(30_000, 60_000, 2_500, 5_000).build())
             .build()
     }
     val activity = ctx as? ComponentActivity
@@ -499,6 +499,13 @@ fun LivePlayerScreen(vm: AppViewModel, req: Screen.PlayLive) {
             failures++
             delay(if (failures <= 3) 2_000L else 8_000L)
             ext = "m3u8"
+            retry++
+        }
+    }
+    // flusso fermo senza errore (connessione congelata, playlist che non avanza): dopo 10 s di attesa si riparte dallo stesso canale
+    LaunchedEffect(buffering, ch.id, retry, tsMode, error) {
+        if (buffering && tsMode == 0 && error == null) {
+            delay(10_000)
             retry++
         }
     }
