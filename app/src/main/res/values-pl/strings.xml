@@ -226,4 +226,5 @@
     <string name="new_more">…i jeszcze %1$d</string>
     <string name="guide_no_desc">Brak opisu</string>
     <string name="guide_pick_hint">Wybierz kanał, aby przeczytać o programie</string>
+    <string name="panel_back_hint">Wstecz: wyjście  ·  OK na bieżącym kanale: pełny ekran</string>
 </resources>

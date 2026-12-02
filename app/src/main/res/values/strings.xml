@@ -227,4 +227,5 @@
     <string name="new_more">…and %1$d more</string>
     <string name="guide_no_desc">No description available</string>
     <string name="guide_pick_hint">Select a channel to read about the programme</string>
+    <string name="panel_back_hint">Back: exit  ·  OK on the current channel: full screen</string>
 </resources>

@@ -226,4 +226,5 @@
     <string name="new_more">…и ещё %1$d</string>
     <string name="guide_no_desc">Описание недоступно</string>
     <string name="guide_pick_hint">Выберите канал, чтобы прочитать о передаче</string>
+    <string name="panel_back_hint">Назад: выход  ·  OK на текущем канале: полный экран</string>
 </resources>

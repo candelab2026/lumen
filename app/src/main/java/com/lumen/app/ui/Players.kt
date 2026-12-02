@@ -21,6 +21,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -121,7 +124,7 @@ private fun rememberPlayer(tap: com.lumen.app.RecTap? = null): ExoPlayer {
 }
 
 @Composable
-private fun VideoSurface(player: ExoPlayer) {
+private fun VideoSurface(player: ExoPlayer, modifier: Modifier = Modifier.fillMaxSize()) {
     AndroidView(
         factory = { c ->
             PlayerView(c).apply {
@@ -134,7 +137,7 @@ private fun VideoSurface(player: ExoPlayer) {
                 descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
             }
         },
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier,
     )
 }
 
@@ -535,7 +538,11 @@ fun LivePlayerScreen(vm: AppViewModel, req: Screen.PlayLive) {
         barFocused = false
         if (panel == 0) runCatching { fr.requestFocus() }
     }
-    BackHandler(enabled = panel != 0) { panel = 0 }
+    // Indietro a schermo intero: il video si riduce in alto a destra (stessa connessione) e si sceglie un altro canale; un secondo Indietro esce
+    var fromBack by remember { mutableStateOf(false) }
+    LaunchedEffect(panel) { if (panel == 0) fromBack = false }
+    BackHandler(enabled = panel == 0) { panel = 1; fromBack = true }
+    BackHandler(enabled = panel != 0) { if (panel == 1 && fromBack) vm.back() else panel = 0 }
     BackHandler(enabled = panel == 0 && barFocused) { overlay = false }
 
     // EPG: dal file XMLTV, altrimenti quella breve del singolo canale
@@ -648,9 +655,23 @@ fun LivePlayerScreen(vm: AppViewModel, req: Screen.PlayLive) {
                 }
             },
     ) {
-        VideoSurface(player)
+        if (panel == 1) {
+            // elenco canali aperto: il video resta in un riquadro in alto a destra, con canale e programma in onda
+            Box(Modifier.fillMaxSize().background(Color(0xFF0B0F1A)))
+            Column(Modifier.align(Alignment.TopEnd).padding(16.dp).width(320.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                VideoSurface(
+                    player,
+                    Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).background(Color.Black),
+                )
+                Text("${ch.num}  ${ch.name}", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                now?.let { Text(it.title, color = TextDim, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                Text(stringResource(R.string.panel_back_hint), color = TextDim, fontSize = 11.sp)
+            }
+        } else {
+            VideoSurface(player)
+        }
 
-        if (buffering && error == null && tsMode != 1) {
+        if (buffering && error == null && tsMode != 1 && panel != 1) {
             CircularProgressIndicator(color = Accent, modifier = Modifier.align(Alignment.Center))
         }
         if (tsMode != 0) {

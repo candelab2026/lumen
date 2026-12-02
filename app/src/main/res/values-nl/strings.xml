@@ -226,4 +226,5 @@
     <string name="new_more">…en nog %1$d</string>
     <string name="guide_no_desc">Geen beschrijving beschikbaar</string>
     <string name="guide_pick_hint">Kies een zender om het programma te lezen</string>
+    <string name="panel_back_hint">Terug: afsluiten  ·  OK op de huidige zender: volledig scherm</string>
 </resources>

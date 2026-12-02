@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.5
+
+- Live player: Back on the full-screen channel now shrinks the video into a small box at the top right (same stream, so single-connection subscriptions are fine) while you pick another channel in the list; OK on a channel goes full screen, a second Back leaves the player.
+
 ## 2.3.4
 
 - Live TV: fewer freezes. Larger buffer (30-60 s, starts after 2.5 s of video), faster detection of a dead connection (10 s) and automatic restart of the channel when the stream stays stuck for 10 s.
