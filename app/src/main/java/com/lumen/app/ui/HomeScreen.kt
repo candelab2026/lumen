@@ -182,7 +182,7 @@ private fun ErrorBox(text: String?, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun CategoryList(entries: List<Pair<String, String>>, selected: String, onFocusCat: (String) -> Unit, onPick: (String) -> Unit, onRight: () -> Unit) {
+fun CategoryList(entries: List<Pair<String, String>>, selected: String, onFocusCat: (String) -> Unit, onPick: (String) -> Unit, onRight: () -> Unit) {
     val frs = remember { mutableMapOf<String, FocusRequester>() }
     LazyColumn(
         Modifier.fillMaxHeight()
@@ -219,7 +219,7 @@ fun fmtTime(t: Long): String = timeFmt.format(Date(t))
 // ---------- Live ----------
 
 /** Canali della categoria scelta in TV Live ("fav" preferiti, "rec" recenti, "*" tutti). */
-private fun channelsFor(vm: AppViewModel, st: ListState<Channel>): List<Channel> = when (vm.liveCat) {
+fun channelsFor(vm: AppViewModel, st: ListState<Channel>): List<Channel> = when (vm.liveCat) {
     "*" -> st.items
     "fav" -> st.items.filter { "L${it.id}" in vm.favs }
     "rec" -> {

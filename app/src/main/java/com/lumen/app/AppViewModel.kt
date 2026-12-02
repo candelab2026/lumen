@@ -383,7 +383,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun loadLive(force: Boolean) {
-        live = ListState(Status.Loading)
+        if (live.status != Status.Ready) live = ListState(Status.Loading) // lista già pronta: si aggiorna senza distruggere le righe (si perdeva il focus)
         viewModelScope.launch {
             try {
                 val f = force || store.due("live") || repo.cacheAge("live.json") > STALE
@@ -407,7 +407,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun loadVod(force: Boolean) {
-        vod = ListState(Status.Loading)
+        if (vod.status != Status.Ready) vod = ListState(Status.Loading) // lista già pronta: si aggiorna senza distruggere le righe (si perdeva il focus)
         viewModelScope.launch {
             try {
                 val f = force || store.due("vod") || repo.cacheAge("vod.json") > STALE
@@ -424,7 +424,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun loadSeries(force: Boolean) {
-        series = ListState(Status.Loading)
+        if (series.status != Status.Ready) series = ListState(Status.Loading) // lista già pronta: si aggiorna senza distruggere le righe (si perdeva il focus)
         viewModelScope.launch {
             try {
                 val f = force || store.due("series") || repo.cacheAge("series.json") > STALE

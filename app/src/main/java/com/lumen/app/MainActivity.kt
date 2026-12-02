@@ -84,7 +84,7 @@ class MainActivity : ComponentActivity() {
             if (event.action == android.view.KeyEvent.ACTION_UP) vm.introDone = true
             return true
         }
-        if (dpad && !vm.anyFocus && vm.screens.last() is Screen.Home) {
+        if (dpad && !vm.anyFocus && vm.screens.last().let { it is Screen.Home || it is Screen.PlayLive }) { // anche nel player: la riga evidenziata del pannello canali può sparire
             if (event.action == android.view.KeyEvent.ACTION_DOWN) vm.focusKick++
             return true
         }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.3.6
+
+- Live player: the channel panel (opened with Back or ◀, video shrunk at the top right) now has the same lists as TV Live (favorites, recent, all channels, categories) and the current programme with a progress bar for every channel; ▶ enters the channels, ◀ goes back to the lists, OK picks and goes full screen.
+- Fixed the highlighted channel getting lost: lists that are already loaded are refreshed in place instead of being replaced by a loading screen, and the first arrow key now restores the focus in the player too.
+
 ## 2.3.5
 
 - Live player: Back on the full-screen channel now shrinks the video into a small box at the top right (same stream, so single-connection subscriptions are fine) while you pick another channel in the list; OK on a channel goes full screen, a second Back leaves the player.

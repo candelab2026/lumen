@@ -21,6 +21,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import kotlinx.coroutines.launch
+import com.lumen.app.Status
+import com.lumen.app.data.Channel
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.aspectRatio
@@ -285,7 +290,7 @@ fun LivePlayerScreen(vm: AppViewModel, req: Screen.PlayLive) {
     val tap = remember { com.lumen.app.RecTap() }
     val player = rememberPlayer(tap)
     val ctx = LocalContext.current
-    val channels = req.channels
+    var channels by remember { mutableStateOf(req.channels) }
     var index by remember { mutableIntStateOf(req.index.coerceIn(0, channels.lastIndex)) }
     val ch = channels[index]
     var ext by remember(ch.id) { mutableStateOf("m3u8") }
@@ -311,6 +316,15 @@ fun LivePlayerScreen(vm: AppViewModel, req: Screen.PlayLive) {
             index = i
         }
     }
+    // scelta dal pannello: l'elenco può essere un'altra lista (categoria, preferiti, recenti); la differita/precedente non vale più
+    fun pick(list: List<Channel>, i: Int) {
+        if (list !== channels) {
+            channels = list
+            prevIndex = -1
+            index = i
+        } else goTo(i)
+    }
+
     // ---------- registrazione ----------
     var recName by remember { mutableStateOf<String?>(null) }
     var recStart by remember { mutableLongStateOf(0L) }
@@ -658,7 +672,7 @@ fun LivePlayerScreen(vm: AppViewModel, req: Screen.PlayLive) {
         if (panel == 1) {
             // elenco canali aperto: il video resta in un riquadro in alto a destra, con canale e programma in onda
             Box(Modifier.fillMaxSize().background(Color(0xFF0B0F1A)))
-            Column(Modifier.align(Alignment.TopEnd).padding(16.dp).width(320.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.align(Alignment.TopEnd).padding(16.dp).width(if (compact) 210.dp else 320.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 VideoSurface(
                     player,
                     Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).background(Color.Black),
@@ -760,31 +774,7 @@ fun LivePlayerScreen(vm: AppViewModel, req: Screen.PlayLive) {
         }
 
         if (panel == 1) {
-            val state = rememberLazyListState(initialFirstVisibleItemIndex = (index - 3).coerceAtLeast(0))
-            Column(Modifier.align(Alignment.CenterStart).width(320.dp).fillMaxHeight().background(Color(0xEE0B0F1A)).padding(16.dp)) {
-                Text(stringResource(R.string.channels), color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
-                LazyColumn(Modifier.noFocus(), state = state, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    itemsIndexed(channels, key = { _, c -> c.id }) { i, c ->
-                        val rowFr = remember { FocusRequester() }
-                        if (i == index) LaunchedEffect(Unit) { runCatching { rowFr.requestFocus() } }
-                        TvBox(
-                            onClick = { goTo(i); panel = 0 },
-                            selected = i == index,
-                            focusRequester = rowFr,
-                            modifier = Modifier.fillMaxWidth(),
-                            focusScale = 1.01f,
-                        ) { f ->
-                            Text(
-                                "${c.num}  ${c.name}",
-                                color = if (f || i == index) TextMain else TextDim,
-                                fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            )
-                        }
-                    }
-                }
-            }
+            ChannelPanel(vm, channels, ch, compact, onPick = { list, i -> pick(list, i); panel = 0 })
         }
 
         if (panel == 3) {
@@ -1139,6 +1129,92 @@ fun VodPlayerScreen(vm: AppViewModel, req: Screen.PlayVod) {
         }
         if (optOpen) {
             OptionsPanel(player, sleepMin, { sleepMin = nextSleep(sleepMin) }, Modifier.align(Alignment.CenterEnd))
+        }
+    }
+}
+
+/** Pannello canali del player: stesse liste di TV Live (preferiti, recenti, categorie) con la guida in onda; OK sceglie e va a schermo intero. */
+@Composable
+private fun BoxScope.ChannelPanel(vm: AppViewModel, current: List<Channel>, ch: Channel, compact: Boolean, onPick: (List<Channel>, Int) -> Unit) {
+    val st = vm.live
+    val ready = st.status == Status.Ready
+    val lFav = stringResource(R.string.cat_favorites)
+    val lRec = stringResource(R.string.cat_recent)
+    val lAll = stringResource(R.string.cat_all_channels)
+    val entries = remember(st, lFav) { if (ready) listOf("fav" to lFav, "rec" to lRec, "*" to lAll) + st.cats.map { it.id to it.name } else emptyList() }
+    val shown = remember(st, vm.liveCat, vm.favs, vm.recents) { if (ready) channelsFor(vm, st) else current }
+    val startIdx = remember { shown.indexOfFirst { it.id == ch.id } }
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = (startIdx - 3).coerceAtLeast(0))
+    val scope = rememberCoroutineScope()
+    var focusId by remember { mutableIntStateOf(shown.getOrNull(startIdx.coerceAtLeast(0))?.id ?: -1) }
+    var focusTick by remember { mutableIntStateOf(0) }
+    val firstCat = remember { booleanArrayOf(true) }
+    LaunchedEffect(vm.liveCat) {
+        if (firstCat[0]) { firstCat[0] = false; return@LaunchedEffect }
+        listState.scrollToItem(0)
+    }
+    // focus iniziale sul canale in onda (o sul primo): le righe sono già composte dopo un attimo
+    LaunchedEffect(Unit) { delay(80); focusTick++ }
+    fun toList() {
+        if (shown.isEmpty()) return
+        var idx = shown.indexOfFirst { it.id == focusId }
+        scope.launch {
+            if (idx < 0) { idx = 0; listState.scrollToItem(0) }
+            else if (listState.layoutInfo.visibleItemsInfo.none { it.index == idx }) listState.scrollToItem(idx)
+            focusId = shown[idx].id
+            focusTick++
+        }
+    }
+    Row(
+        Modifier.align(Alignment.CenterStart).fillMaxHeight().background(Color(0xEE0B0F1A)).padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (entries.isNotEmpty()) {
+            Column(Modifier.width(if (compact) 110.dp else 160.dp)) {
+                CategoryList(entries, vm.liveCat, onFocusCat = { vm.liveCat = it }, onPick = { vm.liveCat = it; toList() }, onRight = { toList() })
+            }
+        }
+        Column(Modifier.width(if (compact) 250.dp else 380.dp).fillMaxHeight()) {
+            if (shown.isEmpty()) {
+                Text(stringResource(R.string.empty_no_channels), color = TextDim, fontSize = 14.sp)
+            }
+            LazyColumn(Modifier.noFocus().fillMaxSize(), state = listState, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                itemsIndexed(shown, key = { _, c -> c.id }) { i, c ->
+                    val rowFr = remember { FocusRequester() }
+                    val first = remember { booleanArrayOf(true) }
+                    LaunchedEffect(focusTick) {
+                        if (first[0]) { first[0] = false; return@LaunchedEffect }
+                        if (focusId == c.id) runCatching { rowFr.requestFocus() }
+                    }
+                    @Suppress("UNUSED_VARIABLE") val ver = vm.epgVersion
+                    val (now, _) = vm.epg.nowNext(c.epgId)
+                    TvBox(
+                        onClick = { onPick(shown, i) },
+                        onFocus = { focusId = c.id },
+                        selected = c.id == ch.id,
+                        focusRequester = rowFr,
+                        modifier = Modifier.fillMaxWidth(),
+                        focusScale = 1.01f,
+                    ) { f ->
+                        Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                            Text(
+                                "${c.num}  ${c.name}", color = if (f || c.id == ch.id) TextMain else TextDim,
+                                fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                            if (now != null) {
+                                Text(
+                                    "${fmtTime(now.start)}-${fmtTime(now.stop)}  ${now.title}", color = TextDim,
+                                    fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                                val frac = ((System.currentTimeMillis() - now.start).toFloat() / (now.stop - now.start).coerceAtLeast(1)).coerceIn(0f, 1f)
+                                Box(Modifier.padding(top = 2.dp).fillMaxWidth().height(2.dp).background(Bg)) {
+                                    Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Accent))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
