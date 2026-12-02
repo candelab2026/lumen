@@ -53,6 +53,7 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
@@ -142,7 +143,7 @@ private fun VideoSurface(player: ExoPlayer, modifier: Modifier = Modifier.fillMa
                 descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
             }
         },
-        modifier = modifier,
+        modifier = modifier.focusProperties { canFocus = false },
     )
 }
 
@@ -670,17 +671,7 @@ fun LivePlayerScreen(vm: AppViewModel, req: Screen.PlayLive) {
             },
     ) {
         if (panel == 1) {
-            // elenco canali aperto: il video resta in un riquadro in alto a destra, con canale e programma in onda
             Box(Modifier.fillMaxSize().background(Color(0xFF0B0F1A)))
-            Column(Modifier.align(Alignment.TopEnd).padding(16.dp).width(if (compact) 210.dp else 320.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                VideoSurface(
-                    player,
-                    Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).background(Color.Black),
-                )
-                Text("${ch.num}  ${ch.name}", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                now?.let { Text(it.title, color = TextDim, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-                Text(stringResource(R.string.panel_back_hint), color = TextDim, fontSize = 11.sp)
-            }
         } else {
             VideoSurface(player)
         }
@@ -774,7 +765,7 @@ fun LivePlayerScreen(vm: AppViewModel, req: Screen.PlayLive) {
         }
 
         if (panel == 1) {
-            ChannelPanel(vm, channels, ch, compact, onPick = { list, i -> pick(list, i); panel = 0 })
+            ChannelPanel(vm, player, channels, ch, now, compact, onPick = { list, i -> pick(list, i); panel = 0 })
         }
 
         if (panel == 3) {
@@ -1135,7 +1126,7 @@ fun VodPlayerScreen(vm: AppViewModel, req: Screen.PlayVod) {
 
 /** Pannello canali del player: stesse liste di TV Live (preferiti, recenti, categorie) con la guida in onda; OK sceglie e va a schermo intero. */
 @Composable
-private fun BoxScope.ChannelPanel(vm: AppViewModel, current: List<Channel>, ch: Channel, compact: Boolean, onPick: (List<Channel>, Int) -> Unit) {
+private fun BoxScope.ChannelPanel(vm: AppViewModel, player: ExoPlayer, current: List<Channel>, ch: Channel, now: Programme?, compact: Boolean, onPick: (List<Channel>, Int) -> Unit) {
     val st = vm.live
     val ready = st.status == Status.Ready
     val lFav = stringResource(R.string.cat_favorites)
@@ -1155,6 +1146,19 @@ private fun BoxScope.ChannelPanel(vm: AppViewModel, current: List<Channel>, ch: 
     }
     // focus iniziale sul canale in onda (o sul primo): le righe sono già composte dopo un attimo
     LaunchedEffect(Unit) { delay(80); focusTick++ }
+    // 10 s fermo su un canale senza sceglierlo: il focus torna al canale in onda (se la lista mostrata non lo contiene, si passa a "tutti")
+    var act by remember { mutableIntStateOf(0) }
+    LaunchedEffect(act) {
+        delay(10_000)
+        if (shown.none { it.id == ch.id }) { vm.liveCat = "*"; delay(150) }
+        val list = if (ready) channelsFor(vm, st) else current
+        val idx = list.indexOfFirst { it.id == ch.id }
+        if (idx >= 0) {
+            runCatching { listState.scrollToItem((idx - 3).coerceAtLeast(0)) }
+            focusId = ch.id
+            focusTick++
+        }
+    }
     fun toList() {
         if (shown.isEmpty()) return
         var idx = shown.indexOfFirst { it.id == focusId }
@@ -1165,8 +1169,37 @@ private fun BoxScope.ChannelPanel(vm: AppViewModel, current: List<Channel>, ch: 
             focusTick++
         }
     }
+    // in alto a destra: il video in corso e, sotto, la guida del canale su cui ci si trova
+    val focused = shown.firstOrNull { it.id == focusId } ?: ch
+    @Suppress("UNUSED_VARIABLE") val ver = vm.epgVersion
+    val progs = remember(vm.epgVersion, focused.epgId) { vm.epg.upcoming(focused.epgId, 8).distinctBy { it.start } }
+    Column(
+        Modifier.align(Alignment.TopEnd).fillMaxHeight().padding(16.dp).width(if (compact) 210.dp else 320.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        VideoSurface(player, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).background(Color.Black))
+        Text("▶ ${ch.num}  ${ch.name}", color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        now?.let { Text(it.title, color = TextDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        Text("${focused.num}  ${focused.name}", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+        if (progs.isEmpty()) {
+            Text(stringResource(R.string.guide_unavailable), color = TextDim, fontSize = 12.sp)
+        } else {
+            val t0 = System.currentTimeMillis()
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(0.dp)), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                progs.forEach { pr ->
+                    val running = pr.start <= t0
+                    Row {
+                        Text(fmtTime(pr.start), color = if (running) Accent else TextDim, fontSize = 12.sp, modifier = Modifier.width(44.dp))
+                        Text(pr.title, color = if (running) TextMain else TextDim, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+        Text(stringResource(R.string.panel_back_hint), color = TextDim, fontSize = 11.sp)
+    }
     Row(
-        Modifier.align(Alignment.CenterStart).fillMaxHeight().background(Color(0xEE0B0F1A)).padding(12.dp),
+        Modifier.align(Alignment.CenterStart).fillMaxHeight().background(Color(0xEE0B0F1A)).padding(12.dp)
+            .onPreviewKeyEvent { ev -> if (ev.type == KeyEventType.KeyDown) act++; false },
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (entries.isNotEmpty()) {
@@ -1174,7 +1207,10 @@ private fun BoxScope.ChannelPanel(vm: AppViewModel, current: List<Channel>, ch: 
                 CategoryList(entries, vm.liveCat, onFocusCat = { vm.liveCat = it }, onPick = { vm.liveCat = it; toList() }, onRight = { toList() })
             }
         }
-        Column(Modifier.width(if (compact) 250.dp else 380.dp).fillMaxHeight()) {
+        Column(
+            Modifier.width(if (compact) 250.dp else 380.dp).fillMaxHeight()
+                .onPreviewKeyEvent { ev -> ev.key == Key.DirectionRight },
+        ) {
             if (shown.isEmpty()) {
                 Text(stringResource(R.string.empty_no_channels), color = TextDim, fontSize = 14.sp)
             }

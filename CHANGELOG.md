@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.7
+
+- Live player channel panel: after 10 s without pressing anything the focus returns to the channel being played; ▶ no longer loses the focus (the video box could take it); under the video box the guide of the channel you are scrolling is shown (current programme and the next ones).
+
 ## 2.3.6
 
 - Live player: the channel panel (opened with Back or ◀, video shrunk at the top right) now has the same lists as TV Live (favorites, recent, all channels, categories) and the current programme with a progress bar for every channel; ▶ enters the channels, ◀ goes back to the lists, OK picks and goes full screen.
