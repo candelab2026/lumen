@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.8
+
+- Fix: after closing and reopening the app the password was asked again. The saved login is now written immediately (not lazily), the secure storage is retried if the Keystore fails at start, a one-off "invalid login" answer from the server is retried before asking, and if the login screen does appear it is pre-filled with the saved user and password.
+
 ## 2.3.7
 
 - Live player channel panel: after 10 s without pressing anything the focus returns to the channel being played; ▶ no longer loses the focus (the video box could take it); under the video box the guide of the channel you are scrolling is shown (current programme and the next ones).

@@ -27,17 +27,25 @@ class SeriesLast(val episodeKey: String, val title: String, val time: Long)
 
 /** Credenziali (cifrate quando possibile), preferiti, recenti e posizioni di ripresa (per profilo). */
 class Store(ctx: Context) {
-    private val secure: SharedPreferences = try {
-        val key = MasterKey.Builder(ctx).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
-        EncryptedSharedPreferences.create(
-            ctx, "lumen_secure", key,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-        )
-    } catch (e: Throwable) {
-        ctx.getSharedPreferences("lumen_plain", Context.MODE_PRIVATE)
-    }
+    private val secure: SharedPreferences = openSecure(ctx)
     private val data: SharedPreferences = ctx.getSharedPreferences("lumen_data", Context.MODE_PRIVATE)
+
+    private fun openSecure(ctx: Context): SharedPreferences {
+        // il Keystore a volte fallisce all'avvio: si riprova prima di ripiegare sul file in chiaro (le credenziali sembrerebbero perse)
+        repeat(3) {
+            try {
+                val key = MasterKey.Builder(ctx).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+                return EncryptedSharedPreferences.create(
+                    ctx, "lumen_secure", key,
+                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+                )
+            } catch (e: Throwable) {
+                Thread.sleep(200)
+            }
+        }
+        return ctx.getSharedPreferences("lumen_plain", Context.MODE_PRIVATE)
+    }
 
     val user: String? get() = secure.getString("user", null)
     val pass: String? get() = secure.getString("pass", null)
@@ -46,7 +54,7 @@ class Store(ctx: Context) {
     val server: String? get() = secure.getString("server", null)
 
     fun saveLogin(s: String, u: String, p: String) {
-        secure.edit().putString("server", s).putString("user", u).putString("pass", p).apply()
+        secure.edit().putString("server", s).putString("user", u).putString("pass", p).commit() // commit: se l'app viene chiusa subito, le credenziali devono essere già scritte
     }
 
     /** Esce dall'account ma ricorda l'indirizzo del server, per non doverlo riscrivere. */

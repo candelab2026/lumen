@@ -20,6 +20,7 @@ import com.lumen.app.data.Series
 import com.lumen.app.data.AppUpdate
 import com.lumen.app.data.Store
 import com.lumen.app.data.normalizeServer
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.IOException
 
@@ -60,6 +61,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Indirizzo del server scelto nella pagina di accesso. */
     var server by mutableStateOf(store.server.orEmpty())
+    var savedUser by mutableStateOf("")
+    var savedPass by mutableStateOf("")
         private set
     var publicEpg by mutableStateOf(store.publicEpg)
         private set
@@ -255,11 +258,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 repo.setServer(srv)
                 repo.setCredentials(u, p)
                 try {
-                    account = repo.login(u, p)
+                    account = try {
+                        repo.login(u, p)
+                    } catch (e: AuthException) {
+                        delay(2_000) // a volte il server risponde "non valido" per un attimo: si riprova prima di chiedere la password
+                        repo.login(u, p)
+                    }
                     account?.let { checkRenewal(it) }
                     enterHome()
                 } catch (e: AuthException) {
                     loginError = e.message
+                    savedUser = u
+                    savedPass = p // la schermata di accesso li ripropone: niente da riscrivere
                     screens = listOf(Screen.Login)
                 } catch (e: IOException) {
                     enterHome() // offline: si prova con la cache
@@ -326,6 +336,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun logout() {
         store.clearLogin()
+        savedUser = ""
+        savedPass = ""
         repo.clearCache()
         account = null
         live = ListState()

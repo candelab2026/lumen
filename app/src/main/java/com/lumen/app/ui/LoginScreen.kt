@@ -31,8 +31,8 @@ import com.lumen.app.R
 @Composable
 fun LoginScreen(vm: AppViewModel) {
     var server by remember { mutableStateOf(vm.server) }
-    var user by remember { mutableStateOf("") }
-    var pass by remember { mutableStateOf("") }
+    var user by remember { mutableStateOf(vm.savedUser) }
+    var pass by remember { mutableStateOf(vm.savedPass) }
     val serverFr = remember { FocusRequester() }
     val userFr = remember { FocusRequester() }
     val passFr = remember { FocusRequester() }
