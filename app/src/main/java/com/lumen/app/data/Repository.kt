@@ -287,7 +287,7 @@ class Repository(ctx: Context) {
                     name = m["name"]?.trim().orEmpty(),
                     logo = m["stream_icon"].clean(),
                     catId = m["category_id"].orEmpty(),
-                    epgId = m["epg_channel_id"].clean(),
+                    epgId = m["epg_channel_id"].clean() ?: "s:$id", // senza id guida: si userà quella breve del canale
                 ),
             )
         }
@@ -593,7 +593,7 @@ class Repository(ctx: Context) {
                         keep = stop > now - 2 * HOUR && start < now + 36 * HOUR && isWanted(chan)
                     }
                     "title" -> if (keep && title.isEmpty()) title = flat(parser.nextText())
-                    "desc" -> if (keep && desc.isEmpty()) desc = flat(parser.nextText()).take(400)
+                    "desc" -> if (keep && desc.isEmpty()) desc = flat(parser.nextText()).take(1500)
                 }
             } else if (ev == XmlPullParser.END_TAG && parser.name == "programme" && keep) {
                 sb.append(keyPrefix).append(chan).append('\t').append(start.toString()).append('\t').append(stop.toString()).append('\t')
@@ -705,9 +705,21 @@ class EpgStore {
     @Volatile
     private var map: Map<String, List<Programme>> = emptyMap()
 
+    /** Guide brevi scaricate canale per canale (il server non le ha nell'XMLTV): sopravvivono al ricaricamento dell'XMLTV. */
+    @Volatile
+    private var extra: Map<String, List<Programme>> = emptyMap()
+
     fun set(m: Map<String, List<Programme>>) {
-        map = m
+        map = extra + m
     }
+
+    fun add(id: String, l: List<Programme>) {
+        val s = l.sortedBy { it.start }
+        extra = extra + (id to s)
+        map = map + (id to s)
+    }
+
+    fun isExtra(id: String?) = id != null && extra.containsKey(id)
 
     fun has(id: String?) = id != null && map.containsKey(id)
 

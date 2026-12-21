@@ -785,55 +785,68 @@ fun LivePlayerScreen(vm: AppViewModel, req: Screen.PlayLive) {
         }
 
         if (panel == 2) {
-            Column(
-                Modifier.align(Alignment.CenterEnd).width(400.dp).fillMaxHeight().background(Color(0xEE0B0F1A)).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+            // a sinistra i programmi, a destra la descrizione intera del programma evidenziato (▲ ▼ la scorrono se è lunga)
+            var sel by remember(ch.id) { mutableStateOf<Programme?>(upcoming.firstOrNull()) }
+            Row(
+                Modifier.align(Alignment.CenterEnd).width(if (compact) 540.dp else 780.dp).fillMaxHeight().background(Color(0xEE0B0F1A)).padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Text(stringResource(R.string.guide_for, ch.name), color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (upcoming.isEmpty()) Text(stringResource(R.string.guide_none), color = TextDim, fontSize = 14.sp)
-                // OK su un programma futuro attiva/toglie il promemoria (come nella guida TV della home)
-                var remTick by remember { mutableIntStateOf(0) }
-                val reminded = remember(remTick) { com.lumen.app.Reminders.all(ctx).map { it.key }.toSet() }
-                val firstFr = remember { FocusRequester() }
-                LaunchedEffect(Unit) { runCatching { firstFr.requestFocus() } }
-                LazyColumn(
-                    Modifier.noFocus().fillMaxWidth().weight(1f).focusProperties { exit = { FocusRequester.Cancel } }.focusGroup(),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    itemsIndexed(upcoming, key = { _, p -> p.start }) { i, p ->
-                        val running = p.start <= t
-                        val on = "${ch.id}@${p.start}" in reminded
-                        TvBox(
-                            onClick = {
-                                if (running) {
-                                    panel = 0
-                                } else {
-                                    val active = com.lumen.app.Reminders.toggle(ctx, com.lumen.app.Reminder(ch.id, ch.name, p.title, p.start))
-                                    if (active) com.lumen.app.Reminders.askPermission(ctx)
-                                    remTick++
-                                }
-                            },
-                            focusRequester = if (i == 0) firstFr else null,
-                            selected = on,
-                            modifier = Modifier.fillMaxWidth(),
-                            focusScale = 1.01f,
-                        ) { f ->
-                            Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.width(if (compact) 270.dp else 380.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.guide_for, ch.name), color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (upcoming.isEmpty()) Text(stringResource(R.string.guide_none), color = TextDim, fontSize = 14.sp)
+                    // OK su un programma futuro attiva/toglie il promemoria (come nella guida TV della home)
+                    var remTick by remember { mutableIntStateOf(0) }
+                    val reminded = remember(remTick) { com.lumen.app.Reminders.all(ctx).map { it.key }.toSet() }
+                    val firstFr = remember { FocusRequester() }
+                    LaunchedEffect(Unit) { runCatching { firstFr.requestFocus() } }
+                    LazyColumn(
+                        Modifier.noFocus().fillMaxWidth().weight(1f)
+                            .focusProperties { exit = { if (it == androidx.compose.ui.focus.FocusDirection.Right) FocusRequester.Default else FocusRequester.Cancel } }
+                            .focusGroup(),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        itemsIndexed(upcoming, key = { _, p -> p.start }) { i, p ->
+                            val running = p.start <= t
+                            val on = "${ch.id}@${p.start}" in reminded
+                            TvBox(
+                                onClick = {
+                                    if (running) {
+                                        panel = 0
+                                    } else {
+                                        val active = com.lumen.app.Reminders.toggle(ctx, com.lumen.app.Reminder(ch.id, ch.name, p.title, p.start))
+                                        if (active) com.lumen.app.Reminders.askPermission(ctx)
+                                        remTick++
+                                    }
+                                },
+                                onFocus = { sel = p },
+                                focusRequester = if (i == 0) firstFr else null,
+                                selected = on,
+                                modifier = Modifier.fillMaxWidth(),
+                                focusScale = 1.01f,
+                            ) { f ->
+                                Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(
                                         (if (running) "▶ " else "") + fmtTime(p.start),
                                         color = if (running) Accent else TextDim, fontSize = 13.sp, modifier = Modifier.width(64.dp),
                                     )
-                                    Text(p.title, color = if (f || on || running) TextMain else TextDim, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                    Text(p.title, color = if (f || on || running) TextMain else TextDim, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                     if (on) Text("🔔", fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp))
                                 }
-                                if (f && p.desc.isNotEmpty()) Text(p.desc, color = TextDim, fontSize = 11.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
+                    Text(stringResource(R.string.rem_hint), color = TextDim, fontSize = 11.sp)
+                    Text(stringResource(R.string.back_close), color = TextDim, fontSize = 11.sp)
                 }
-                Text(stringResource(R.string.rem_hint), color = TextDim, fontSize = 11.sp)
-                Text(stringResource(R.string.back_close), color = TextDim, fontSize = 11.sp)
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    sel?.let { pr ->
+                        Text(pr.title, color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("${fmtTime(pr.start)} - ${fmtTime(pr.stop)}", color = Accent, fontSize = 13.sp)
+                        DpadScroll(Modifier.weight(1f).fillMaxWidth()) {
+                            Text(pr.desc.ifBlank { stringResource(R.string.guide_no_desc) }, color = TextMain, fontSize = 14.sp)
+                        }
+                    }
+                }
             }
         }
     }
@@ -1169,9 +1182,15 @@ private fun BoxScope.ChannelPanel(vm: AppViewModel, player: ExoPlayer, current: 
             focusTick++
         }
     }
+    // se il focus sparisce (riga uscita dall'elenco mentre si scorre) la MainActivity lo segnala con focusKick: si torna alla riga evidenziata, non a un punto a caso
+    val kick0 = remember { vm.focusKick }
+    LaunchedEffect(vm.focusKick) {
+        if (vm.focusKick != kick0) { delay(80); toList() }
+    }
     // in alto a destra: il video in corso e, sotto, la guida del canale su cui ci si trova
     val focused = shown.firstOrNull { it.id == focusId } ?: ch
     @Suppress("UNUSED_VARIABLE") val ver = vm.epgVersion
+    LaunchedEffect(focused.id) { vm.ensureEpg(focused) }
     val progs = remember(vm.epgVersion, focused.epgId) { vm.epg.upcoming(focused.epgId, 8).distinctBy { it.start } }
     Column(
         Modifier.align(Alignment.TopEnd).fillMaxHeight().padding(16.dp).width(if (compact) 210.dp else 320.dp),
@@ -1223,6 +1242,7 @@ private fun BoxScope.ChannelPanel(vm: AppViewModel, player: ExoPlayer, current: 
                         if (focusId == c.id) runCatching { rowFr.requestFocus() }
                     }
                     @Suppress("UNUSED_VARIABLE") val ver = vm.epgVersion
+                    LaunchedEffect(c.id, vm.epgVersion) { vm.ensureEpg(c) }
                     val (now, _) = vm.epg.nowNext(c.epgId)
                     TvBox(
                         onClick = { onPick(shown, i) },

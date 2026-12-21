@@ -22,6 +22,7 @@ import com.lumen.app.data.Store
 import com.lumen.app.data.normalizeServer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withPermit
 import java.io.IOException
 
 enum class Status { Idle, Loading, Ready, Error }
@@ -455,6 +456,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun errorText(e: Exception) = when (e) {
         is IOException -> s(R.string.list_download_err, e.message ?: s(R.string.net_error))
         else -> s(R.string.read_err)
+    }
+
+    private val shortTried = HashMap<Int, Long>()
+    private val shortGate = kotlinx.coroutines.sync.Semaphore(3)
+
+    /** Canale senza guida nell'XMLTV del server: scarica quella breve (get_short_epg), per elenchi e guida. */
+    fun ensureEpg(c: Channel) {
+        val k = c.epgId ?: return
+        val now = System.currentTimeMillis()
+        if (epg.has(k) && !(epg.isExtra(k) && now - (shortTried[c.id] ?: 0L) > 30 * 60_000L)) return
+        if (now - (shortTried[c.id] ?: 0L) < 60_000L) return
+        shortTried[c.id] = now
+        viewModelScope.launch {
+            val l = shortGate.withPermit { try { repo.shortEpg(c.id, 12) } catch (e: Exception) { emptyList() } }
+            if (l.isNotEmpty()) {
+                epg.add(k, l)
+                epgVersion++
+            }
+        }
     }
 
     private fun loadEpg(channels: List<Channel>, force: Boolean) {

@@ -11,7 +11,7 @@ val keystoreProps = Properties().apply {
 }
 
 base {
-    archivesName.set("Lumen-2.3.8")
+    archivesName.set("Lumen-2.3.9")
 }
 
 android {
@@ -22,8 +22,8 @@ android {
         applicationId = "com.lumen.app"
         minSdk = 23
         targetSdk = 34
-        versionCode = 50
-        versionName = "2.3.8" // aggiornare anche archivesName
+        versionCode = 51
+        versionName = "2.3.9" // aggiornare anche archivesName
     }
 
     signingConfigs {

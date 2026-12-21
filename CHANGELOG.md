@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.3.9
+
+- Channels whose guide is missing from the server's XMLTV (e.g. Sky Stories) now get the short guide of the single channel (`get_short_epg`) in the lists, the channel panel and the guide grid, not only in the player.
+- Player guide: the description of the highlighted programme is shown in full on the right, scrollable with ▲ ▼ (up to 1500 characters kept instead of 400).
+- Channel panel: if the highlight disappears while scrolling, the focus goes back to the highlighted channel instead of a random place.
+
 ## 2.3.8
 
 - Fix: after closing and reopening the app the password was asked again. The saved login is now written immediately (not lazily), the secure storage is retried if the Keystore fails at start, a one-off "invalid login" answer from the server is retried before asking, and if the login screen does appear it is pre-filled with the saved user and password.

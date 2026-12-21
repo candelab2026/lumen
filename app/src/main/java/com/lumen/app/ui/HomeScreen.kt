@@ -351,6 +351,7 @@ private fun ChannelRow(vm: AppViewModel, ch: Channel, list: List<Channel>, index
     }
     val ctx = LocalContext.current
     @Suppress("UNUSED_VARIABLE") val ver = vm.epgVersion
+    LaunchedEffect(ch.id, vm.epgVersion) { vm.ensureEpg(ch) }
     val (now, _) = vm.epg.nowNext(ch.epgId)
 
     TvBox(
@@ -849,6 +850,7 @@ private fun GuideInfo(vm: AppViewModel, ch: Channel?, start: Long) {
 private fun ReminderPicker(vm: AppViewModel, list: List<Channel>, index: Int, reminded: Set<String>, onToggle: () -> Unit, onClose: () -> Unit) {
     val ch = list[index]
     val ctx = LocalContext.current
+    LaunchedEffect(ch.id) { vm.ensureEpg(ch) }
     val progs = remember(vm.epgVersion, ch.epgId) { vm.epg.upcoming(ch.epgId, 30).distinctBy { it.start } } // guide con programmi doppi: chiavi uniche
     val fr = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { fr.requestFocus() } }
@@ -929,6 +931,7 @@ private fun GuideRow(
     }
     @Suppress("UNUSED_VARIABLE") val ver = vm.epgVersion
     val end = start + GUIDE_WINDOW
+    LaunchedEffect(ch.id, vm.epgVersion) { vm.ensureEpg(ch) }
     val progs = remember(vm.epgVersion, ch.epgId, start) { vm.epg.between(ch.epgId, start, end) }
     val now = System.currentTimeMillis()
 
